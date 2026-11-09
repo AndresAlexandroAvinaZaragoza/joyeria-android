@@ -114,8 +114,7 @@ fun EnviosScreen(
             JoyeriaBottomBar(
                 currentTab = "envios",
                 onTabSelected = { tab ->
-                    if (tab == "inicio" || tab == "productos") onVolver()
-                    else onNavigateTab(tab)
+                    onNavigateTab(tab)
                 }
             )
         },

@@ -104,8 +104,7 @@ fun InventarioScreen(
             JoyeriaBottomBar(
                 currentTab = "productos",
                 onTabSelected = { tab ->
-                    if (tab == "inicio") onVolver()
-                    else onNavigateTab(tab)
+                    onNavigateTab(tab)
                 }
             )
         },

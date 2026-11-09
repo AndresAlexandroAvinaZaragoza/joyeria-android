@@ -18,6 +18,7 @@ import com.andres.joyeria.ui.screens.AdministrarImagenesScreen
 
 import com.andres.joyeria.ui.screens.DetalleProductoScreen
 import com.andres.joyeria.ui.screens.InventarioScreen
+import com.andres.joyeria.ui.screens.FotografiasScreen
 import com.andres.joyeria.ui.theme.JoyeriaAppTheme
 import com.andres.joyeria.ui.screens.PedidosScreen
 import com.andres.joyeria.ui.screens.DetallePedidoScreen
@@ -304,6 +305,9 @@ class MainActivity : ComponentActivity() {
                             onVerDetalle = { pedido ->
                                 pedidoSeleccionadoId = pedido.id_pedidos
                                 pantalla = "detalle_pedido"
+                            },
+                            onNavigateTab = { destino ->
+                                pantalla = destino
                             }
                         )
 
@@ -315,6 +319,9 @@ class MainActivity : ComponentActivity() {
                                 pedidoId = pedidoId,
                                 onVolver = {
                                     pantalla = "pedidos"
+                                },
+                                onNavigateTab = { destino ->
+                                    pantalla = destino
                                 }
                             )
                         }
@@ -324,6 +331,24 @@ class MainActivity : ComponentActivity() {
                             token = token!!,
                             onVolver = {
                                 pantalla = "home"
+                            },
+                            onNavigateTab = { destino ->
+                                pantalla = destino
+                            }
+                        )
+                    } else if (pantalla == "fotografias") {
+
+                        FotografiasScreen(
+                            token = token!!,
+                            onVolver = {
+                                pantalla = "home"
+                            },
+                            onVerProducto = { producto ->
+                                productoSeleccionado = producto
+                                pantalla = "detalle_producto"
+                            },
+                            onNavigateTab = { destino ->
+                                pantalla = destino
                             }
                         )
                     }

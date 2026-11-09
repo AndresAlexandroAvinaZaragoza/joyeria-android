@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +28,7 @@ fun EditarProductoScreen(
     onVolver: () -> Unit,
     onProductoActualizado: () -> Unit
 ) {
+    val context = LocalContext.current
     var sku by remember(producto.id_productos) { mutableStateOf(producto.sku) }
     var nombre by remember(producto.id_productos) { mutableStateOf(producto.nombre) }
     var descripcion by remember(producto.id_productos) { mutableStateOf(producto.descripcion ?: "") }
@@ -392,6 +394,11 @@ fun EditarProductoScreen(
                             )
 
                             if (respuesta.isSuccessful) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Cambios guardados correctamente",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
                                 onProductoActualizado()
                             } else {
                                 error = "Error al actualizar. Código: ${respuesta.code()}"

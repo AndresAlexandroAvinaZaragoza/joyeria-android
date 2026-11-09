@@ -54,8 +54,7 @@ fun DetallePedidoScreen(
             JoyeriaBottomBar(
                 currentTab = "pedidos",
                 onTabSelected = { tab ->
-                    if (tab == "inicio" || tab == "productos") onVolver()
-                    else onNavigateTab(tab)
+                    onNavigateTab(tab)
                 }
             )
         },

@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ fun AgregarProductoScreen(
     onVolver: () -> Unit,
     onProductoCreado: () -> Unit
 ) {
+    val context = LocalContext.current
     var sku by remember { mutableStateOf("") }
     var nombre by remember { mutableStateOf("") }
     var descripcion by remember { mutableStateOf("") }
@@ -352,6 +354,13 @@ fun AgregarProductoScreen(
                                     stock_minimo = stockMinimo.toIntOrNull() ?: 0
                                 )
                             )
+
+                            android.widget.Toast.makeText(
+                                context,
+                                "Producto creado correctamente",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+
                             onProductoCreado()
                         } catch (e: Exception) {
                             mensaje = "Error al crear: ${e.message}"

@@ -320,6 +320,12 @@ fun AgregarFotoScreen(
                                 esPrincipal = principalBody
                             )
 
+                            android.widget.Toast.makeText(
+                                context,
+                                "Fotografía subida correctamente",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+
                             onImagenSubida()
                         } catch (e: Exception) {
                             mensaje = "Error al subir: ${e.message}"

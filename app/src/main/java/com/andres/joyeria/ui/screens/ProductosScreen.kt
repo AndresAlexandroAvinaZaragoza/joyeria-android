@@ -622,7 +622,7 @@ fun JoyeriaBottomBar(
                 icon = Icons.Default.PhotoLibrary,
                 label = "Fotografías",
                 isSelected = currentTab == "fotografias",
-                onClick = { onTabSelected("productos") }
+                onClick = { onTabSelected("fotografias") }
             )
             BottomBarItem(
                 icon = Icons.AutoMirrored.Filled.ReceiptLong,
