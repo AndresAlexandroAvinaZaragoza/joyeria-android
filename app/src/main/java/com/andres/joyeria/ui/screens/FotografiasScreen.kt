@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -46,6 +49,20 @@ fun FotografiasScreen(
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var listaGlobalImagenes by remember { mutableStateOf<List<ProductoImagenGlobal>>(emptyList()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var soloPrincipales by remember { mutableStateOf(false) }
+
+    val imagenesFiltradas = remember(listaGlobalImagenes, searchQuery, soloPrincipales) {
+        listaGlobalImagenes.filter { item ->
+            val matchesSearch = searchQuery.isBlank() ||
+                item.producto.nombre.contains(searchQuery, ignoreCase = true) ||
+                item.producto.sku.contains(searchQuery, ignoreCase = true)
+
+            val matchesPrincipal = !soloPrincipales || item.imagen.es_principal
+
+            matchesSearch && matchesPrincipal
+        }.sortedByDescending { it.producto.imagenes.size }
+    }
 
     LaunchedEffect(token) {
         cargando = true
@@ -152,6 +169,72 @@ fun FotografiasScreen(
 
             Spacer(Modifier.height(16.dp))
 
+            // ==================================
+            // BARRA DE BÚSQUEDA
+            // ==================================
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text("Buscar por nombre o SKU", color = JoyeriaGris)
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Buscar",
+                        tint = JoyeriaGris
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = JoyeriaDorado,
+                    unfocusedBorderColor = JoyeriaBorde,
+                    focusedContainerColor = JoyeriaBlancoCampo,
+                    unfocusedContainerColor = JoyeriaBlancoCampo
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ==================================
+            // CHIPS DE FILTRO DE IMÁGENES
+            // ==================================
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                val filtros = listOf(false to "Todas", true to "Solo principales")
+                items(filtros.size) { index ->
+                    val filtro = filtros[index]
+                    val valorFiltro = filtro.first
+                    val etiqueta = filtro.second
+                    val isSelected = valorFiltro == soloPrincipales
+                    Surface(
+                        onClick = { soloPrincipales = valorFiltro },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) JoyeriaOscuro else JoyeriaBlancoCampo,
+                        border = if (isSelected) null else BorderStroke(1.dp, JoyeriaBorde),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = etiqueta,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSelected) JoyeriaBlancoCampo else JoyeriaOscuro,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             when {
                 cargando -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -175,9 +258,15 @@ fun FotografiasScreen(
                     }
                 }
 
+                imagenesFiltradas.isEmpty() -> {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("No se encontraron fotografías con los filtros aplicados.", color = JoyeriaGris)
+                    }
+                }
+
                 else -> {
                     Text(
-                        text = "${listaGlobalImagenes.size} fotografía${if (listaGlobalImagenes.size == 1) "" else "s"} en total",
+                        text = "${imagenesFiltradas.size} fotografía${if (imagenesFiltradas.size == 1) "" else "s"} encontrada${if (imagenesFiltradas.size == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = JoyeriaGris
                     )
@@ -192,7 +281,7 @@ fun FotografiasScreen(
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
                         items(
-                            items = listaGlobalImagenes,
+                            items = imagenesFiltradas,
                             key = { "${it.producto.id_productos}-${it.imagen.id_img}" }
                         ) { item ->
                             Card(
@@ -252,14 +341,20 @@ fun FotografiasScreen(
                                         Text(
                                             text = "SKU: ${item.producto.sku}",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = JoyeriaGris
+                                            color = JoyeriaGris,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
                                         if (item.imagen.es_principal) {
+                                            Spacer(modifier = Modifier.width(4.dp))
                                             Text(
                                                 text = "★ Principal",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.labelSmall,
                                                 color = JoyeriaDorado,
-                                                fontWeight = FontWeight.Medium
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }

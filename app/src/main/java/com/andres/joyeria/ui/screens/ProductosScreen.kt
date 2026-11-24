@@ -108,7 +108,7 @@ fun ProductosScreen(
             val matchCategoria = categoriaSeleccionada == "Todos" ||
                     producto.categoria?.nombre.equals(categoriaSeleccionada, ignoreCase = true)
             matchBusqueda && matchCategoria
-        }
+        }.sortedByDescending { it.imagenes.size }
     }
 
     Scaffold(

@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +33,24 @@ fun PedidosScreen(
     var pedidos by remember { mutableStateOf<List<Pedido>>(emptyList()) }
     var cargando by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var estadoSeleccionado by remember { mutableStateOf("Todos") }
+    val estadosFiltro = listOf("Todos", "pendiente", "procesando", "enviado", "entregado", "cancelado")
+
+    val pedidosFiltrados = remember(pedidos, searchQuery, estadoSeleccionado) {
+        pedidos.filter { pedido ->
+            val matchesSearch = searchQuery.isBlank() ||
+                pedido.numero_pedido.contains(searchQuery, ignoreCase = true) ||
+                (pedido.usuario?.name?.contains(searchQuery, ignoreCase = true) == true) ||
+                (pedido.usuario?.nombre?.contains(searchQuery, ignoreCase = true) == true) ||
+                (pedido.usuario?.email?.contains(searchQuery, ignoreCase = true) == true)
+
+            val matchesEstado = estadoSeleccionado.equals("Todos", ignoreCase = true) ||
+                pedido.estado.equals(estadoSeleccionado, ignoreCase = true)
+
+            matchesSearch && matchesEstado
+        }
+    }
 
     LaunchedEffect(token) {
         cargando = true
@@ -130,6 +150,68 @@ fun PedidosScreen(
 
             Spacer(Modifier.height(16.dp))
 
+            // ==================================
+            // BARRA DE BÚSQUEDA
+            // ==================================
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text("Buscar por # pedido o cliente", color = JoyeriaGris)
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Buscar",
+                        tint = JoyeriaGris
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = JoyeriaDorado,
+                    unfocusedBorderColor = JoyeriaBorde,
+                    focusedContainerColor = JoyeriaBlancoCampo,
+                    unfocusedContainerColor = JoyeriaBlancoCampo
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ==================================
+            // CHIPS DE FILTRO DE ESTADO
+            // ==================================
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(estadosFiltro) { estado ->
+                    val isSelected = estado.equals(estadoSeleccionado, ignoreCase = true)
+                    Surface(
+                        onClick = { estadoSeleccionado = estado },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) JoyeriaOscuro else JoyeriaBlancoCampo,
+                        border = if (isSelected) null else BorderStroke(1.dp, JoyeriaBorde),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = estado.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSelected) JoyeriaBlancoCampo else JoyeriaOscuro,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             when {
                 cargando -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -143,15 +225,15 @@ fun PedidosScreen(
                     }
                 }
 
-                pedidos.isEmpty() -> {
+                pedidosFiltrados.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("Aún no hay pedidos registrados.", color = JoyeriaGris)
+                        Text("No se encontraron pedidos con los filtros aplicados.", color = JoyeriaGris)
                     }
                 }
 
                 else -> {
                     Text(
-                        text = "${pedidos.size} pedido${if (pedidos.size == 1) "" else "s"} registrado${if (pedidos.size == 1) "" else "s"}",
+                        text = "${pedidosFiltrados.size} pedido${if (pedidosFiltrados.size == 1) "" else "s"} encontrado${if (pedidosFiltrados.size == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = JoyeriaGris
                     )
@@ -164,7 +246,7 @@ fun PedidosScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         items(
-                            items = pedidos,
+                            items = pedidosFiltrados,
                             key = { it.id_pedidos }
                         ) { pedido ->
                             PedidoCard(

@@ -3,6 +3,7 @@ package com.andres.joyeria.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,6 +45,28 @@ fun InventarioScreen(
     var stockActualInput by remember { mutableStateOf("") }
     var stockMinimoInput by remember { mutableStateOf("") }
     var guardando by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filtroStock by remember { mutableStateOf("Todos") }
+    val filtrosStock = listOf("Todos", "Stock bajo", "Sin stock", "Con stock")
+
+    val inventarioFiltrado = remember(listaInventario, searchQuery, filtroStock) {
+        listaInventario.filter { item ->
+            val producto = item.producto
+            val matchesSearch = searchQuery.isBlank() ||
+                (producto?.nombre?.contains(searchQuery, ignoreCase = true) == true) ||
+                (producto?.sku?.contains(searchQuery, ignoreCase = true) == true) ||
+                (producto?.categoria?.nombre?.contains(searchQuery, ignoreCase = true) == true)
+
+            val matchesStock = when (filtroStock) {
+                "Stock bajo" -> item.stock_actual <= item.stock_minimo
+                "Sin stock" -> item.stock_actual == 0
+                "Con stock" -> item.stock_actual > 0
+                else -> true
+            }
+
+            matchesSearch && matchesStock
+        }
+    }
 
     suspend fun cargarInventario() {
         cargando = true
@@ -68,6 +92,11 @@ fun InventarioScreen(
 
         if (nuevoStock == null || nuevoStock < 0) {
             scope.launch { snackbarHostState.showSnackbar("Ingresa un stock actual válido") }
+            return
+        }
+
+        if (nuevoMinimo == null || nuevoMinimo < 0) {
+            scope.launch { snackbarHostState.showSnackbar("Ingresa un stock mínimo válido") }
             return
         }
 
@@ -184,6 +213,68 @@ fun InventarioScreen(
 
             Spacer(Modifier.height(16.dp))
 
+            // ==================================
+            // BARRA DE BÚSQUEDA
+            // ==================================
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text("Buscar por nombre, SKU o categoría", color = JoyeriaGris)
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Buscar",
+                        tint = JoyeriaGris
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = JoyeriaDorado,
+                    unfocusedBorderColor = JoyeriaBorde,
+                    focusedContainerColor = JoyeriaBlancoCampo,
+                    unfocusedContainerColor = JoyeriaBlancoCampo
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ==================================
+            // CHIPS DE FILTRO DE STOCK
+            // ==================================
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(filtrosStock) { filtro ->
+                    val isSelected = filtro.equals(filtroStock, ignoreCase = true)
+                    Surface(
+                        onClick = { filtroStock = filtro },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) JoyeriaOscuro else JoyeriaBlancoCampo,
+                        border = if (isSelected) null else BorderStroke(1.dp, JoyeriaBorde),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = filtro,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSelected) JoyeriaBlancoCampo else JoyeriaOscuro,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             when {
                 cargando -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -203,9 +294,15 @@ fun InventarioScreen(
                     }
                 }
 
+                inventarioFiltrado.isEmpty() -> {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Text("No se encontraron registros de inventario con los filtros aplicados.", color = JoyeriaGris)
+                    }
+                }
+
                 else -> {
                     Text(
-                        text = "${listaInventario.size} registro${if (listaInventario.size == 1) "" else "s"} de inventario",
+                        text = "${inventarioFiltrado.size} registro${if (inventarioFiltrado.size == 1) "" else "s"} encontrado${if (inventarioFiltrado.size == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = JoyeriaGris
                     )
@@ -218,7 +315,7 @@ fun InventarioScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         items(
-                            items = listaInventario,
+                            items = inventarioFiltrado,
                             key = { it.id_inventario }
                         ) { item ->
                             InventarioCard(

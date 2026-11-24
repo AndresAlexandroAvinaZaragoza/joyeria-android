@@ -186,6 +186,10 @@ fun LoginScreen(onLoginSuccess: (String, String) -> Unit) {
                         mensaje = "Ingresa tu correo y contraseña."
                         return@Button
                     }
+                    if (email.length > 255 || password.length > 255) {
+                        mensaje = "Los campos exceden la longitud máxima permitida (255 caracteres)."
+                        return@Button
+                    }
 
                     cargando = true
                     mensaje = ""

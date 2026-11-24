@@ -370,6 +370,30 @@ fun EditarProductoScreen(
                         error = "Completa los campos obligatorios."
                         return@Button
                     }
+                    if (sku.length > 50) {
+                        error = "El SKU no puede superar 50 caracteres."
+                        return@Button
+                    }
+                    if (nombre.length > 100) {
+                        error = "El nombre no puede superar 100 caracteres."
+                        return@Button
+                    }
+                    if (!nombre.all { it.isLetter() || it.isWhitespace() }) {
+                        error = "El nombre solo debe contener letras."
+                        return@Button
+                    }
+                    if (descripcion.length > 1000) {
+                        error = "La descripción no puede superar 1000 caracteres."
+                        return@Button
+                    }
+                    if (material.length > 100) {
+                        error = "El material no puede superar 100 caracteres."
+                        return@Button
+                    }
+                    if (talla.length > 30) {
+                        error = "La talla/medida no puede superar 30 caracteres."
+                        return@Button
+                    }
 
                     guardando = true
                     error = null

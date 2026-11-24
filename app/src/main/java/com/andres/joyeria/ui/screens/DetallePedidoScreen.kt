@@ -217,18 +217,23 @@ fun DetallePedidoScreen(
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = detalle.producto?.nombre ?: "Producto #${detalle.producto_id}",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = JoyeriaOscuro,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f)
                                     )
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Cantidad: ${detalle.cantidad}",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = JoyeriaGris
+                                        color = JoyeriaGris,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
 

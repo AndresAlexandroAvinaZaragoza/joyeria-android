@@ -332,6 +332,30 @@ fun AgregarProductoScreen(
                         mensaje = "Por favor completa los campos obligatorios (*)."
                         return@Button
                     }
+                    if (sku.length > 50) {
+                        mensaje = "El SKU no puede superar 50 caracteres."
+                        return@Button
+                    }
+                    if (nombre.length > 100) {
+                        mensaje = "El nombre no puede superar 100 caracteres."
+                        return@Button
+                    }
+                    if (!nombre.all { it.isLetter() || it.isWhitespace() }) {
+                        mensaje = "El nombre solo debe contener letras."
+                        return@Button
+                    }
+                    if (descripcion.length > 1000) {
+                        mensaje = "La descripción no puede superar 1000 caracteres."
+                        return@Button
+                    }
+                    if (material.length > 100) {
+                        mensaje = "El material no puede superar 100 caracteres."
+                        return@Button
+                    }
+                    if (talla.length > 30) {
+                        mensaje = "La talla/medida no puede superar 30 caracteres."
+                        return@Button
+                    }
 
                     guardando = true
                     mensaje = ""

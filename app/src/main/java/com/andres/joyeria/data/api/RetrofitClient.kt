@@ -6,8 +6,9 @@ import retrofit2.converter.gson.GsonConverterFactory
 object RetrofitClient {
 
     //private const val BASE_URL = "http://192.168.1.53:8000/"
-    //private const val BASE_URL = "http://127.0.0.1:8000/"
-    private const val BASE_URL = "http://10.42.0.1:8000/"
+    private const val BASE_URL = "http://127.0.0.1:8000/"
+    //para compartir datos: private const val BASE_URL = "http://10.42.0.1:8000/"
+    //private const val BASE_URL = "http://127.0.0.1:8000/api/"
 
     val api: ApiService by lazy {
         Retrofit.Builder()

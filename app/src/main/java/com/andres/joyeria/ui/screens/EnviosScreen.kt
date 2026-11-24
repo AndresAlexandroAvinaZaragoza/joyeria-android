@@ -3,6 +3,7 @@ package com.andres.joyeria.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +43,25 @@ fun EnviosScreen(
     var estado by remember { mutableStateOf("pendiente") }
     var paqueteria by remember { mutableStateOf("") }
     var numeroGuia by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    var estadoSeleccionado by remember { mutableStateOf("Todos") }
+    val estadosFiltro = listOf("Todos", "pendiente", "preparando", "enviado", "en_transito", "entregado", "cancelado")
+
+    val enviosFiltrados = remember(envios, searchQuery, estadoSeleccionado) {
+        envios.filter { envio ->
+            val matchesSearch = searchQuery.isBlank() ||
+                (envio.numero_guia?.contains(searchQuery, ignoreCase = true) == true) ||
+                (envio.paqueteria?.contains(searchQuery, ignoreCase = true) == true) ||
+                (envio.pedido?.numero_pedido?.contains(searchQuery, ignoreCase = true) == true) ||
+                (envio.pedido?.usuario?.name?.contains(searchQuery, ignoreCase = true) == true) ||
+                (envio.pedido?.usuario?.nombre?.contains(searchQuery, ignoreCase = true) == true)
+
+            val matchesEstado = estadoSeleccionado.equals("Todos", ignoreCase = true) ||
+                envio.estado.equals(estadoSeleccionado, ignoreCase = true)
+
+            matchesSearch && matchesEstado
+        }
+    }
 
     var menuExpandido by remember { mutableStateOf(false) }
 
@@ -79,6 +100,15 @@ fun EnviosScreen(
 
     fun guardarEnvio() {
         val seleccionado = envioSeleccionado ?: return
+
+        if (paqueteria.length > 50) {
+            scope.launch { snackbarHostState.showSnackbar("La paquetería no puede superar 50 caracteres") }
+            return
+        }
+        if (numeroGuia.length > 100) {
+            scope.launch { snackbarHostState.showSnackbar("El número de guía no puede superar 100 caracteres") }
+            return
+        }
 
         scope.launch {
             guardando = true
@@ -194,6 +224,68 @@ fun EnviosScreen(
 
             Spacer(Modifier.height(16.dp))
 
+            // ==================================
+            // BARRA DE BÚSQUEDA
+            // ==================================
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = {
+                    Text("Buscar por guía, paquetería o pedido", color = JoyeriaGris)
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Buscar",
+                        tint = JoyeriaGris
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = JoyeriaDorado,
+                    unfocusedBorderColor = JoyeriaBorde,
+                    focusedContainerColor = JoyeriaBlancoCampo,
+                    unfocusedContainerColor = JoyeriaBlancoCampo
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ==================================
+            // CHIPS DE FILTRO DE ESTADO
+            // ==================================
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 4.dp)
+            ) {
+                items(estadosFiltro) { estado ->
+                    val isSelected = estado.equals(estadoSeleccionado, ignoreCase = true)
+                    Surface(
+                        onClick = { estadoSeleccionado = estado },
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isSelected) JoyeriaOscuro else JoyeriaBlancoCampo,
+                        border = if (isSelected) null else BorderStroke(1.dp, JoyeriaBorde),
+                        modifier = Modifier.height(36.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = estado.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isSelected) JoyeriaBlancoCampo else JoyeriaOscuro,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             when {
                 cargando -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -213,15 +305,15 @@ fun EnviosScreen(
                     }
                 }
 
-                envios.isEmpty() -> {
+                enviosFiltrados.isEmpty() -> {
                     Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Text("Aún no hay envíos registrados.", color = JoyeriaGris)
+                        Text("No se encontraron envíos con los filtros aplicados.", color = JoyeriaGris)
                     }
                 }
 
                 else -> {
                     Text(
-                        text = "${envios.size} envío${if (envios.size == 1) "" else "s"} registrado${if (envios.size == 1) "" else "s"}",
+                        text = "${enviosFiltrados.size} envío${if (enviosFiltrados.size == 1) "" else "s"} encontrado${if (enviosFiltrados.size == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = JoyeriaGris
                     )
@@ -234,7 +326,7 @@ fun EnviosScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         items(
-                            items = envios,
+                            items = enviosFiltrados,
                             key = { it.id_envios }
                         ) { envio ->
                             EnvioCard(
