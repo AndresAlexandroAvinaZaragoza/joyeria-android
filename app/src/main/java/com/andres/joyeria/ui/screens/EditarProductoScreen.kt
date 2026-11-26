@@ -21,6 +21,7 @@ import com.andres.joyeria.data.api.RetrofitClient
 import com.andres.joyeria.ui.theme.*
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditarProductoScreen(
     token: String,
@@ -40,10 +41,30 @@ fun EditarProductoScreen(
     var categoriaId by remember(producto.id_productos) { mutableStateOf(producto.id_categoria.toString()) }
     var activo by remember(producto.id_productos) { mutableStateOf(producto.status) }
 
+    var categoriasList by remember { mutableStateOf<List<com.andres.joyeria.data.api.Categoria>>(emptyList()) }
+    var selectedCategoryName by remember(producto.id_productos) { mutableStateOf(producto.categoria?.nombre ?: "Selecciona una categoría") }
+    var categoriaMenuExpandido by remember { mutableStateOf(false) }
+
     var guardando by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token) {
+        try {
+            val res = RetrofitClient.api.obtenerCategorias("Bearer $token")
+            categoriasList = res.categorias
+            val match = categoriasList.firstOrNull { it.id_categorias == producto.id_categoria }
+            if (match != null) {
+                selectedCategoryName = match.nombre
+            } else if (categoriasList.isNotEmpty()) {
+                categoriaId = categoriasList.first().id_categorias.toString()
+                selectedCategoryName = categoriasList.first().nombre
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     Scaffold(
         containerColor = JoyeriaFondo
@@ -175,13 +196,47 @@ fun EditarProductoScreen(
                 )
             }
 
-            CampoFormulario(
-                valor = categoriaId,
-                etiqueta = "Categoría (ID) *",
-                placeholder = "Seleccionar categoría",
-                cambio = { categoriaId = it },
-                numerico = true
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Categoría *", style = MaterialTheme.typography.bodyMedium, color = JoyeriaOscuro, fontWeight = FontWeight.Medium)
+                Spacer(modifier = Modifier.height(6.dp))
+                ExposedDropdownMenuBox(
+                    expanded = categoriaMenuExpandido,
+                    onExpandedChange = { categoriaMenuExpandido = !categoriaMenuExpandido }
+                ) {
+                    OutlinedTextField(
+                        value = selectedCategoryName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoriaMenuExpandido) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = JoyeriaDorado,
+                            unfocusedBorderColor = JoyeriaBorde,
+                            focusedContainerColor = JoyeriaBlancoCampo,
+                            unfocusedContainerColor = JoyeriaBlancoCampo
+                        )
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = categoriaMenuExpandido,
+                        onDismissRequest = { categoriaMenuExpandido = false }
+                    ) {
+                        categoriasList.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat.nombre) },
+                                onClick = {
+                                    categoriaId = cat.id_categorias.toString()
+                                    selectedCategoryName = cat.nombre
+                                    categoriaMenuExpandido = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider(color = JoyeriaBorde)
@@ -425,7 +480,37 @@ fun EditarProductoScreen(
                                 ).show()
                                 onProductoActualizado()
                             } else {
-                                error = "Error al actualizar. Código: ${respuesta.code()}"
+                                val errorBody = respuesta.errorBody()?.string()
+                                error = try {
+                                    val json = org.json.JSONObject(errorBody ?: "")
+                                    val msg = json.optString("message", "")
+                                    val errors = json.optJSONObject("errors")
+                                    if (errors != null && errors.keys().hasNext()) {
+                                        val firstKey = errors.keys().next()
+                                        val firstErrArray = errors.optJSONArray(firstKey)
+                                        firstErrArray?.optString(0) ?: msg.ifBlank { "Error (${respuesta.code()}): $errorBody" }
+                                    } else {
+                                        msg.ifBlank { "Error (${respuesta.code()}): $errorBody" }
+                                    }
+                                } catch (_: Exception) {
+                                    "Error (${respuesta.code()}): $errorBody"
+                                }
+                            }
+                        } catch (e: retrofit2.HttpException) {
+                            val errorBody = e.response()?.errorBody()?.string()
+                            error = try {
+                                val json = org.json.JSONObject(errorBody ?: "")
+                                val msg = json.optString("message", "")
+                                val errors = json.optJSONObject("errors")
+                                if (errors != null && errors.keys().hasNext()) {
+                                    val firstKey = errors.keys().next()
+                                    val firstErrArray = errors.optJSONArray(firstKey)
+                                    firstErrArray?.optString(0) ?: msg.ifBlank { "Error de validación (422)." }
+                                } else {
+                                    msg.ifBlank { "Error de validación (422)." }
+                                }
+                            } catch (_: Exception) {
+                                "Error al actualizar: ${e.message}"
                             }
                         } catch (e: Exception) {
                             error = "Error: ${e.message}"

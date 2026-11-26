@@ -70,8 +70,7 @@ fun EnviosScreen(
         "preparando" to "Preparando",
         "enviado" to "Enviado",
         "en_transito" to "En tránsito",
-        "entregado" to "Entregado",
-        "cancelado" to "Cancelado"
+        "entregado" to "Entregado"
     )
 
     suspend fun cargarEnvios() {
@@ -92,6 +91,12 @@ fun EnviosScreen(
     }
 
     fun abrirEdicion(envio: Envio) {
+        if (envio.estado == "entregado") {
+            scope.launch {
+                snackbarHostState.showSnackbar("Este envío ya está entregado y no se puede modificar.")
+            }
+            return
+        }
         envioSeleccionado = envio
         estado = envio.estado
         paqueteria = envio.paqueteria ?: ""
@@ -596,14 +601,22 @@ fun EnvioCard(
 
             Spacer(Modifier.height(16.dp))
 
+            val esEntregado = envio.estado == "entregado"
+
             OutlinedButton(
                 onClick = onEditar,
+                enabled = !esEntregado,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = JoyeriaOscuro),
-                border = BorderStroke(1.dp, JoyeriaBorde)
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (esEntregado) JoyeriaGris else JoyeriaOscuro
+                ),
+                border = BorderStroke(1.dp, if (esEntregado) JoyeriaBorde.copy(alpha = 0.5f) else JoyeriaBorde)
             ) {
-                Text("Editar envío", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = if (esEntregado) "Entregado (No modificable)" else "Editar envío",
+                    style = MaterialTheme.typography.bodyLarge
+                )
             }
         }
     }

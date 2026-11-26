@@ -24,6 +24,7 @@ import com.andres.joyeria.data.api.RetrofitClient
 import com.andres.joyeria.ui.theme.*
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgregarProductoScreen(
     token: String,
@@ -34,7 +35,6 @@ fun AgregarProductoScreen(
     var sku by remember { mutableStateOf("") }
     var nombre by remember { mutableStateOf("") }
     var descripcion by remember { mutableStateOf("") }
-    var categoria by remember { mutableStateOf("") }
     var material by remember { mutableStateOf("") }
     var peso by remember { mutableStateOf("") }
     var talla by remember { mutableStateOf("") }
@@ -43,10 +43,28 @@ fun AgregarProductoScreen(
     var stockActual by remember { mutableStateOf("0") }
     var stockMinimo by remember { mutableStateOf("0") }
 
+    var categoriasList by remember { mutableStateOf<List<com.andres.joyeria.data.api.Categoria>>(emptyList()) }
+    var selectedCategoryId by remember { mutableStateOf("") }
+    var selectedCategoryName by remember { mutableStateOf("Selecciona una categoría") }
+    var categoriaMenuExpandido by remember { mutableStateOf(false) }
+
     var mensaje by remember { mutableStateOf("") }
     var guardando by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(token) {
+        try {
+            val res = RetrofitClient.api.obtenerCategorias("Bearer $token")
+            categoriasList = res.categorias
+            if (categoriasList.isNotEmpty()) {
+                selectedCategoryId = categoriasList.first().id_categorias.toString()
+                selectedCategoryName = categoriasList.first().nombre
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
     Scaffold(
         containerColor = JoyeriaFondo
@@ -178,13 +196,47 @@ fun AgregarProductoScreen(
                 )
             }
 
-            CampoFormulario(
-                valor = categoria,
-                etiqueta = "Categoría (ID) *",
-                placeholder = "Seleccionar categoría",
-                cambio = { categoria = it },
-                numerico = true
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Categoría *", style = MaterialTheme.typography.bodyMedium, color = JoyeriaOscuro, fontWeight = FontWeight.Medium)
+                Spacer(modifier = Modifier.height(6.dp))
+                ExposedDropdownMenuBox(
+                    expanded = categoriaMenuExpandido,
+                    onExpandedChange = { categoriaMenuExpandido = !categoriaMenuExpandido }
+                ) {
+                    OutlinedTextField(
+                        value = selectedCategoryName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoriaMenuExpandido) },
+                        modifier = Modifier
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = JoyeriaDorado,
+                            unfocusedBorderColor = JoyeriaBorde,
+                            focusedContainerColor = JoyeriaBlancoCampo,
+                            unfocusedContainerColor = JoyeriaBlancoCampo
+                        )
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = categoriaMenuExpandido,
+                        onDismissRequest = { categoriaMenuExpandido = false }
+                    ) {
+                        categoriasList.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat.nombre) },
+                                onClick = {
+                                    selectedCategoryId = cat.id_categorias.toString()
+                                    selectedCategoryName = cat.nombre
+                                    categoriaMenuExpandido = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider(color = JoyeriaBorde)
@@ -328,7 +380,7 @@ fun AgregarProductoScreen(
             // ==================================
             Button(
                 onClick = {
-                    if (sku.isBlank() || nombre.isBlank() || categoria.isBlank() || precioCosto.isBlank() || precioVenta.isBlank()) {
+                    if (sku.isBlank() || nombre.isBlank() || selectedCategoryId.isBlank() || precioCosto.isBlank() || precioVenta.isBlank()) {
                         mensaje = "Por favor completa los campos obligatorios (*)."
                         return@Button
                     }
@@ -368,7 +420,7 @@ fun AgregarProductoScreen(
                                     sku = sku,
                                     nombre = nombre,
                                     descripcion = descripcion.ifBlank { null },
-                                    id_categoria = categoria.toIntOrNull() ?: 1,
+                                    id_categoria = selectedCategoryId.toIntOrNull() ?: 1,
                                     material = material.ifBlank { "No especificado" },
                                     peso_gr = peso.toDoubleOrNull(),
                                     talla_medida = talla.ifBlank { null },
@@ -386,8 +438,24 @@ fun AgregarProductoScreen(
                             ).show()
 
                             onProductoCreado()
+                        } catch (e: retrofit2.HttpException) {
+                            val errorBody = e.response()?.errorBody()?.string()
+                            mensaje = try {
+                                val json = org.json.JSONObject(errorBody ?: "")
+                                val msg = json.optString("message", "")
+                                val errors = json.optJSONObject("errors")
+                                if (errors != null && errors.keys().hasNext()) {
+                                    val firstKey = errors.keys().next()
+                                    val firstErrArray = errors.optJSONArray(firstKey)
+                                    firstErrArray?.optString(0) ?: msg.ifBlank { "Error de validación (422)." }
+                                } else {
+                                    msg.ifBlank { "Error de validación (422)." }
+                                }
+                            } catch (_: Exception) {
+                                "Error al crear producto: ${e.message}"
+                            }
                         } catch (e: Exception) {
-                            mensaje = "Error al crear: ${e.message}"
+                            mensaje = "Error: ${e.message}"
                         } finally {
                             guardando = false
                         }

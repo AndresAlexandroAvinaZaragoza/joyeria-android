@@ -33,6 +33,11 @@ data class LoginResponse(
     val token: String
 )
 
+data class CategoriasResponse(
+    val message: String,
+    val categorias: List<Categoria>
+)
+
 data class Categoria(
     val id_categorias: Int,
     val nombre: String
@@ -202,6 +207,11 @@ interface ApiService {
         @Path("inventario") inventarioId: Int,
         @Body request: ActualizarInventarioRequest
     ): InventarioDetalleResponse
+
+    @GET("api/categorias")
+    suspend fun obtenerCategorias(
+        @Header("Authorization") authorization: String
+    ): CategoriasResponse
 
     @GET("api/pedidos")
     suspend fun obtenerPedidos(
